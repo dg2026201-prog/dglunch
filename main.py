@@ -1,5 +1,6 @@
 # main.py
-# '두근두근 급식실' 스트림릿 앱 (메뉴 그림 + 떨어지는 별 배경 + 하트 순위 버전)
+# '두근두근 급식실' 스트림릿 앱
+# (메뉴 그림 + 떨어지는 별 배경 + 실시간 순위 변동 버전)
 # 실행 방법(내 컴퓨터): streamlit run main.py
 
 import random  # 별의 위치, 크기, 속도를 무작위로 정하기 위한 도구
@@ -74,7 +75,7 @@ st.title("두근두근 급식실")
 
 # 4. 날짜와 안내 문구
 st.subheader("12월 3일(목) 점심 메뉴")
-st.write("마음에 드는 메뉴의 하트 버튼을 눌러 보세요!")
+st.write("마음에 드는 메뉴의 하트 버튼을 눌러 보세요! 하트가 많은 메뉴가 위로 올라가요 🏆")
 
 # 5. 메뉴 목록
 # 딕셔너리: '이름표(키): 값' 짝으로 저장하는 상자
@@ -97,67 +98,67 @@ if "hearts" not in st.session_state:
 
 
 # 7. 버튼을 눌렀을 때 실행할 함수
+# on_click 함수는 화면을 다시 그리기 '전에' 먼저 실행된다.
+# 그래서 하트 수가 먼저 올라간 뒤에 아래에서 정렬이 일어나 순위가 바로 반영된다.
 def add_heart(menu_name):
     # 해당 메뉴의 하트 수를 1 올린다.
     st.session_state["hearts"][menu_name] += 1
 
 
-# 8. 메뉴를 한 줄씩 보여주기
-# menus.items()는 (메뉴 이름, 그림 주소)를 하나씩 꺼내 준다.
-for menu, image_url in menus.items():
-    # 화면을 세 칸으로 나눈다. (왼쪽: 그림, 가운데: 메뉴 이름, 오른쪽: 버튼)
-    col_img, col_name, col_btn = st.columns([2, 3, 2], vertical_alignment="center")
+# 8. 하트 수가 많은 순서대로 메뉴 정렬하기
+# sorted(): 목록을 정렬해 주는 함수
+# - key=lambda: 하트 수를 기준으로 정렬한다.
+# - reverse=True: 큰 숫자부터(내림차순) 정렬한다.
+# 하트 수가 같으면 원래 메뉴 순서가 유지된다.
+sorted_menus = sorted(
+    menus.keys(),
+    key=lambda name: st.session_state["hearts"][name],
+    reverse=True,
+)
 
-    # 왼쪽 칸: 메뉴 그림 보여주기
+# 9. 정렬된 순서대로 메뉴를 한 줄씩 보여주기
+medals = {1: "🥇", 2: "🥈", 3: "🥉"}   # 1~3등에 붙일 메달
+current_rank = 0       # 지금 표시할 순위
+previous_count = None  # 바로 앞 메뉴의 하트 수
+
+for index, menu in enumerate(sorted_menus, start=1):
+    count = st.session_state["hearts"][menu]
+
+    # 순위 계산: 앞 메뉴와 하트 수가 다르면 현재 번호(index)가 새 순위가 된다.
+    # 하트 수가 같으면 같은 순위(공동 순위)가 된다.
+    if count != previous_count:
+        current_rank = index
+    previous_count = count
+
+    # 1~3등은 메달, 나머지는 "4위"처럼 글자로 표시
+    # 하트가 하나도 없는 메뉴(0개)에는 메달을 주지 않는다.
+    if count > 0 and current_rank in medals:
+        rank_label = medals[current_rank]
+    else:
+        rank_label = f"{current_rank}위"
+
+    # 화면을 네 칸으로 나눈다. (순위, 그림, 메뉴 이름, 버튼)
+    col_rank, col_img, col_name, col_btn = st.columns(
+        [1, 2, 3, 2], vertical_alignment="center"
+    )
+
+    # 첫째 칸: 현재 순위
+    with col_rank:
+        st.markdown(f"### {rank_label}")
+
+    # 둘째 칸: 메뉴 그림 보여주기
     with col_img:
-        st.image(image_url, use_container_width=True)
+        st.image(menus[menu], use_container_width=True)
 
-    # 가운데 칸: 메뉴 이름을 글자로 보여주기
+    # 셋째 칸: 메뉴 이름을 글자로 보여주기
     with col_name:
         st.write(f"**{menu}**")
 
-    # 오른쪽 칸: 하트 버튼 (버튼에 하트 수가 보이도록 글자를 만든다)
+    # 넷째 칸: 하트 버튼 (버튼에 하트 수가 보이도록 글자를 만든다)
     with col_btn:
-        count = st.session_state["hearts"][menu]
         st.button(
             f"❤️ {count}",
             key=f"heart_{menu}",      # 버튼마다 서로 다른 이름표(key)가 필요해
             on_click=add_heart,       # 버튼을 누르면 add_heart 함수 실행
             args=(menu,),             # 함수에 메뉴 이름을 전달
         )
-
-
-# 9. 하트 순위 보여주기
-st.divider()  # 구분선
-st.subheader("🏆 하트 순위")
-
-# sorted(): 목록을 정렬해 주는 함수
-# - st.session_state["hearts"].items(): (메뉴 이름, 하트 수) 짝을 하나씩 꺼낸다.
-# - key=lambda item: item[1]: 짝의 두 번째 값(하트 수)을 기준으로 정렬한다.
-# - reverse=True: 큰 숫자부터(내림차순) 정렬한다.
-ranking = sorted(
-    st.session_state["hearts"].items(),
-    key=lambda item: item[1],
-    reverse=True,
-)
-
-# 순위 매기기 (하트 수가 같으면 같은 순위)
-medals = {1: "🥇", 2: "🥈", 3: "🥉"}   # 1~3등에 붙일 메달
-current_rank = 0       # 지금 표시할 순위
-previous_count = None  # 바로 앞 메뉴의 하트 수
-
-for index, (menu, count) in enumerate(ranking, start=1):
-    # enumerate: 번호(1, 2, 3...)와 값을 함께 꺼내 준다.
-    # 앞 메뉴와 하트 수가 다르면 현재 번호(index)가 새 순위가 된다.
-    if count != previous_count:
-        current_rank = index
-    previous_count = count
-
-    # 1~3등은 메달, 나머지는 "4위"처럼 글자로 표시
-    # 하트가 하나도 없는 상태(0개)에서는 메달을 주지 않는다.
-    if count > 0 and current_rank in medals:
-        rank_label = medals[current_rank]
-    else:
-        rank_label = f"{current_rank}위"
-
-    st.write(f"{rank_label} **{menu}** - ❤️ {count}개")
