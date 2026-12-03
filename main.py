@@ -1,5 +1,5 @@
 # main.py
-# '두근두근 급식실' 스트림릿 앱 (메뉴 그림 + 떨어지는 별 배경 버전)
+# '두근두근 급식실' 스트림릿 앱 (메뉴 그림 + 떨어지는 별 배경 + 하트 순위 버전)
 # 실행 방법(내 컴퓨터): streamlit run main.py
 
 import random  # 별의 위치, 크기, 속도를 무작위로 정하기 위한 도구
@@ -125,3 +125,39 @@ for menu, image_url in menus.items():
             on_click=add_heart,       # 버튼을 누르면 add_heart 함수 실행
             args=(menu,),             # 함수에 메뉴 이름을 전달
         )
+
+
+# 9. 하트 순위 보여주기
+st.divider()  # 구분선
+st.subheader("🏆 하트 순위")
+
+# sorted(): 목록을 정렬해 주는 함수
+# - st.session_state["hearts"].items(): (메뉴 이름, 하트 수) 짝을 하나씩 꺼낸다.
+# - key=lambda item: item[1]: 짝의 두 번째 값(하트 수)을 기준으로 정렬한다.
+# - reverse=True: 큰 숫자부터(내림차순) 정렬한다.
+ranking = sorted(
+    st.session_state["hearts"].items(),
+    key=lambda item: item[1],
+    reverse=True,
+)
+
+# 순위 매기기 (하트 수가 같으면 같은 순위)
+medals = {1: "🥇", 2: "🥈", 3: "🥉"}   # 1~3등에 붙일 메달
+current_rank = 0       # 지금 표시할 순위
+previous_count = None  # 바로 앞 메뉴의 하트 수
+
+for index, (menu, count) in enumerate(ranking, start=1):
+    # enumerate: 번호(1, 2, 3...)와 값을 함께 꺼내 준다.
+    # 앞 메뉴와 하트 수가 다르면 현재 번호(index)가 새 순위가 된다.
+    if count != previous_count:
+        current_rank = index
+    previous_count = count
+
+    # 1~3등은 메달, 나머지는 "4위"처럼 글자로 표시
+    # 하트가 하나도 없는 상태(0개)에서는 메달을 주지 않는다.
+    if count > 0 and current_rank in medals:
+        rank_label = medals[current_rank]
+    else:
+        rank_label = f"{current_rank}위"
+
+    st.write(f"{rank_label} **{menu}** - ❤️ {count}개")
